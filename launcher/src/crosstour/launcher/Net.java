@@ -14,7 +14,7 @@ final class Net {
   /** Its message is ready to show on screen. */
   static final class Problem extends Exception { Problem(String m) { super(m); } }
   /** version is 0 when we already have the newest. */
-  static final class Update { int version; String from; }
+  static final class Update { int version; String from, failed; }
   private static final class Note { int version; String sha; }
 
   static void sendReport(String text) throws Problem {
@@ -34,7 +34,7 @@ final class Net {
     for (String base : Addresses.UPDATE) {
       Note n;
       try { n = note(base); } catch (Problem e) { failed.append(name(base)).append(": ").append(e.getMessage()).append('\n'); continue; }
-      Update u = new Update(); u.from = name(base);
+      Update u = new Update(); u.from = name(base); u.failed = failed.toString().trim();
       if (n.version > version(c)) { download(c, base, n); u.version = n.version; }
       return u;
     }

@@ -21,6 +21,13 @@ The result is `out/launcher.apk`, plus `out/launcher.json` for the update check.
 To release a new version, raise `versionCode` and `versionName` in `AndroidManifest.xml`. For your own copy, change the
 addresses in `src/crosstour/launcher/Addresses.java` and `res/xml/network.xml`.
 
+## Flip screen
+
+For a unit that is mounted upside down. "Flip everything" uses Android's own rotation setting and needs "Modify system
+settings". "Backup way" keeps one invisible dot on top of every app that asks for the turned direction, and needs "Display
+over other apps". "Only this app" needs nothing. A flip goes back after 20 seconds unless you tap "Keep it", and a kept
+flip is set again after a restart. Tap "Back to normal" before you uninstall, or the rotation setting stays as it is.
+
 ## What it sends
 
 Nothing until you tap a button. "Check for update" asks the addresses in `Addresses.java`, in order, and checks the file

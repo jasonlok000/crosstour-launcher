@@ -39,6 +39,7 @@ final class Launch {
   static Intent[] settings() { return new Intent[]{new Intent(Settings.ACTION_SETTINGS).setPackage(SETTINGS), new Intent(Intent.ACTION_MAIN).setClassName(SETTINGS, SETTINGS + ".Settings"), new Intent(Settings.ACTION_SETTINGS)}; }
   static Intent[] homeSetting() { return new Intent[]{new Intent(Settings.ACTION_HOME_SETTINGS), new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)}; }
   static Intent[] overlaySetting(Context c) { return new Intent[]{new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, me(c)), new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)}; }
+  static Intent[] writeSetting(Context c) { return new Intent[]{new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, me(c)), new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)}; }
   static Intent[] installSetting(Context c) { return new Intent[]{new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, me(c)), new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)}; }
   static Intent[] appInfo(Context c) { return new Intent[]{new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me(c))}; }
   static Intent[] locationSetting() { return new Intent[]{new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)}; }

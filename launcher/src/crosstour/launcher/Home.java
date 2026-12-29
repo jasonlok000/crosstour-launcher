@@ -23,7 +23,7 @@ public final class Home extends Activity implements MapView.Listener {
     super.onCreate(b);
     // Android 8.1 can keep one copy opened as an app and one opened as the home screen. Keep only the newest.
     if (current != null && current != this) current.finish();
-    current = this; gps = new Gps(this);
+    current = this; gps = new Gps(this); turn();
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     if (Safety.isSafe(this)) { safePage(""); return; }
     boolean asHome = getIntent() != null && getIntent().hasCategory(Intent.CATEGORY_HOME);
@@ -32,7 +32,7 @@ public final class Home extends Activity implements MapView.Listener {
   }
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (page != SAFE && page != HOME) homePage(); }
   @Override protected void onResume() {
-    super.onResume(); resumed = true; PanelService.homeBack(); Safety.front(this, true); bars();
+    super.onResume(); resumed = true; Flip.hold(getApplicationContext()); PanelService.homeBack(); Safety.front(this, true); bars();
     if (page == SAFE) return;
     gps.start(); if (map != null) { mapTrouble = ""; map.setActive(true); }
     Runnable r = onReturn; onReturn = null; if (r != null) r.run();
@@ -92,6 +92,7 @@ public final class Home extends Activity implements MapView.Listener {
     bottom.addView(Ui.button(this, "ZLink", true, v -> withPanel(Launch.ZLINK, "ZLink")), Ui.share(this));
     bottom.addView(Ui.button(this, "Apps", false, v -> appsPage()), Ui.share(this));
     bottom.addView(Ui.button(this, "Tests", false, v -> testsPage()), Ui.share(this));
+    bottom.addView(Ui.button(this, "Flip screen", false, v -> flipPage()), Ui.share(this));
     bottom.addView(Ui.button(this, "Stock launcher", false, v -> stock()), Ui.share(this));
     all.addView(top, new LinearLayout.LayoutParams(-1, 0, 1)); all.addView(bottom, new LinearLayout.LayoutParams(-1, Ui.px(this, 124)));
     show(all, HOME); map = m; mapTrouble = ""; if (startTest) { startTest = false; map.startTest(); progress = "Map test is starting"; }
@@ -229,6 +230,45 @@ public final class Home extends Activity implements MapView.Listener {
     message("Side panel", (yes ? "Allowed. It shows on the right when you open Google Maps or ZLink from our home screen." : "Not allowed yet. Android must allow this app to display over other apps.") + "\nIt goes away when you come back here, or when you tap Hide on it.", choice(yes ? "Open the permission page" : "Allow it", this::overlayPage));
   }
 
+  // ---- Flip screen
+
+  /** Our own screen asks for the turned direction only in the "only this app" way. The other ways turn it from outside. */
+  static void turn() { Home h = current; if (h != null) h.setRequestedOrientation(Flip.mode(h) == Flip.OWN ? Flip.direction(h) : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED); }
+  private void flipPage() {
+    int m = Flip.mode(this);
+    message("Flip screen", "Now: " + (m == 0 ? "normal" : "flipped, " + Flip.name(m)) + ".\n\nEverything: uses Android's own rotation setting.\nBackup way: also turns other apps. Use it if the first one doesn't work.\nOnly this app: needs no permission.\n\nThe screen goes back by itself after " + Flip.TRY_MS / 1000 + " seconds unless you tap Keep it.",
+        choice("Flip everything", () -> flip(Flip.SYSTEM)), choice("Backup way", () -> flip(Flip.OVER)), choice("Only this app", () -> flip(Flip.OWN)), choice("Back to normal", () -> { Flip.undo(getApplicationContext()); flipPage(); }));
+  }
+  private void flip(int mode) {
+    if (mode == Flip.SYSTEM && !android.provider.Settings.System.canWrite(this)) { flipAsk(mode, "change system settings", Launch.writeSetting(this)); return; }
+    if (mode == Flip.OVER && !PanelService.allowed(this)) { flipAsk(mode, "display over other apps", Launch.overlaySetting(this)); return; }
+    Context c = getApplicationContext(); boolean was = Flip.mode(c) != 0; if (was) Flip.undo(c);
+    busy = true; message("Turning the screen", "One moment...");
+    // Let an earlier flip go back first, so the normal direction is read correctly.
+    ui.postDelayed(() -> {
+      String why = Flip.start(c, mode, () -> { if (current != null && !current.isFinishing()) current.flipPage(); });
+      if (why != null) { busy = false; flipFailed("Android refused it (" + why + ")."); return; }
+      ui.postDelayed(() -> {
+        busy = false; if (Flip.mode(c) == 0) return;
+        if (!Flip.turned(c)) { Flip.log(c, Flip.name(mode) + ": asked, but the screen did not turn"); Flip.undo(c); flipFailed("Android took the request, but the screen didn't turn."); return; }
+        Flip.log(c, Flip.name(mode) + ": the screen turned");
+        message("Keep it like this?", "Flipped: " + Flip.name(mode) + ".\n\nTap Keep it if the picture is the right way up. If your taps land in the wrong place, just wait: it goes back by itself in " + Flip.TRY_MS / 1000 + " seconds.",
+            choice("Keep it", () -> { Flip.keep(c); flipPage(); }), choice("Back to normal", () -> { Flip.undo(c); flipPage(); }));
+      }, 1500);
+    }, was ? 2000 : 0);
+  }
+  private void flipFailed(String why) { message("The screen didn't flip", why + " Nothing was changed. Try one of the other ways.", choice("Other ways", this::flipPage)); }
+  private void flipAsk(int mode, String what, Intent[] setting) {
+    boolean first = mode == Flip.SYSTEM; String other = first ? "Backup way" : "Only this app"; Runnable otherJob = () -> flip(first ? Flip.OVER : Flip.OWN);
+    message("This needs a permission", "Android must allow this app to " + what + ". Switch it on for Crosstour Test, then come back. The flip then starts by itself.\n\nIf that page closes by itself or is missing, use \"" + other + "\".",
+        choice("Open the permission page", () -> {
+          onReturn = () -> { boolean yes = first ? android.provider.Settings.System.canWrite(this) : PanelService.allowed(this);
+            Flip.log(this, Flip.name(mode) + ": permission page " + (yes ? "used, allowed" : "opened, but not allowed")); if (yes) flip(mode); else flipAsk(mode, what, setting); };
+          String why = Launch.open(this, setting);
+          if (why != null) { onReturn = null; Flip.log(this, Flip.name(mode) + ": no permission page, " + why); message("The permission page is missing", why + ".", choice(other, otherJob)); }
+        }), choice(other, otherJob));
+  }
+
   // ---- Report and update
 
   private void sendReport() { note("Send report", "Making the report..."); Context c = getApplicationContext(); saveGps();
@@ -257,9 +297,9 @@ public final class Home extends Activity implements MapView.Listener {
   private void fetch() {
     page("Check for update", "Asking for the newest version. This can take up to a minute..."); Context c = getApplicationContext();
     work(() -> {
-      try { Net.Update u = Net.fetchUpdate(c);
-        if (u.version == 0) return () -> page("No update needed", "You have the newest version, " + Net.version(c) + ".\n\nAnswered by: " + u.from);
-        return () -> { page("Version " + u.version + " is ready", "Downloaded and checked. Android now asks whether to install it.\n\nAnswered by: " + u.from); install(); };
+      try { Net.Update u = Net.fetchUpdate(c); String from = u.from + (u.failed.isEmpty() ? "" : "\nTried first: " + u.failed);
+        if (u.version == 0) return () -> page("No update needed", "You have the newest version, " + Net.version(c) + ".\n\nAnswered by: " + from);
+        return () -> { page("Version " + u.version + " is ready", "Downloaded and checked. Android now asks whether to install it.\n\nAnswered by: " + from); install(); };
       } catch (Net.Problem e) { return () -> page("Update didn't work", e.getMessage()); }
     });
   }

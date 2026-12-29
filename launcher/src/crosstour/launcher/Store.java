@@ -4,7 +4,7 @@ import java.io.*;
 /** Small text files in the app's private folder. A power cut leaves either the old or the new file, never half of one. */
 final class Store {
   static final String ALIVE = "alive", HOME_LOG = "homelog", CRASHES = "crashes", SAFE = "safe", FRONT = "front",
-      MAP = "map", BLUETOOTH = "bluetooth", GPS = "gps", PANEL = "panel", REPORT = "report";
+      MAP = "map", BLUETOOTH = "bluetooth", GPS = "gps", PANEL = "panel", REPORT = "report", FLIP = "flip", FLIP_LOG = "fliplog";
   /** The home page looks these up every second, so keep them in memory too. */
   private static final java.util.HashMap<String, String> kept = new java.util.HashMap<>();
   private Store() { }

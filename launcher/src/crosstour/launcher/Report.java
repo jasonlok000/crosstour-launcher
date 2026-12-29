@@ -22,6 +22,7 @@ final class Report {
     part(s, "HOME SCREEN", "Now: " + HomeLog.homeName(c) + "\n\n" + HomeLog.text(c));
     part(s, "MAP TEST", or(Store.read(c, Store.MAP)));
     part(s, "PANEL ON TOP", "Permission: " + (PanelService.allowed(c) ? "yes" : "no") + "\nLast use: " + or(Store.read(c, Store.PANEL)));
+    part(s, "FLIP SCREEN", Flip.text(c));
     part(s, "BLUETOOTH", or(Store.read(c, Store.BLUETOOTH)));
     part(s, "GPS", or(Store.read(c, Store.GPS)));
     part(s, "CRASHES", Safety.report(c));
