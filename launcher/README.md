@@ -1,0 +1,28 @@
+# Crosstour Test
+
+A small, rough Android home screen for a car head unit with Android 8.1 (1920x720, 160 dpi). It is a test, not a finished
+launcher. It answers four questions about a unit: does our home screen survive a restart, how smoothly does our own map
+draw, can a panel sit on top of Google Maps or ZLink, and can a normal app reach the maker's Bluetooth service.
+
+Plain Java, no libraries. The map shows invented streets.
+
+## Build
+
+Needs a JDK (11 or newer), Python 3, bash (Git Bash on Windows) and an Android SDK with `build-tools;35.0.0` and
+`platforms;android-36`.
+
+    keytool -genkeypair -keystore my-key.jks -alias k -keyalg RSA -validity 9000     # once
+    export ANDROID_SDK_ROOT=/path/to/sdk LAUNCHER_KEY=/path/to/my-key.jks LAUNCHER_KEY_PASS=your-password
+    ./build.sh
+
+The result is `out/launcher.apk`, plus `out/launcher.json` for the update check. If your key has another alias, set
+`LAUNCHER_KEY_ALIAS`. An update only installs over a version signed with the same key.
+
+To release a new version, raise `versionCode` and `versionName` in `AndroidManifest.xml`. For your own copy, change the
+addresses in `src/crosstour/launcher/Addresses.java` and `res/xml/network.xml`.
+
+## What it sends
+
+Nothing until you tap a button. "Check for update" asks the addresses in `Addresses.java`, in order, and checks the file
+before Android asks whether to install it. "Send report" saves the results on the unit, then sends them as text to the
+second address. The report has no serial numbers, network or Bluetooth addresses, network names or coordinates.
