@@ -51,6 +51,7 @@ public final class Home extends Activity implements MapView.Listener {
   }
   private final Runnable tick = new Runnable() { @Override public void run() { refresh(); ui.postDelayed(this, 1000); } };
   private void refresh() {
+    RemoteService.resume(getApplicationContext());
     if (page == HOME) {
       float v = gps.speed(); set(speed, v < 0 ? "--" : String.valueOf(Math.round(v)));
       String s = "Home screen: " + (HomeLog.weAreHome(this) ? "this app" : HomeLog.homePackage(this) == null ? "not chosen yet" : "another app") + "\n";

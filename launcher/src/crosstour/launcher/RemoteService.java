@@ -7,7 +7,7 @@ import java.util.*;
 /** Remote testing. Only a person at the unit can start it. It ends after an hour, and nothing sent from outside can make it longer. */
 public final class RemoteService extends Service {
   static final long TIME = 60 * 60_000L; private static final String CHANNEL = "remote";
-  private static volatile RemoteService running; private static volatile String state = "";
+  private static volatile RemoteService running; private static volatile String state = "Not running yet. It starts by itself in a moment."; private static long asked;
   private static final ArrayDeque<String> done = new ArrayDeque<>();
   private volatile boolean over; private long end; private RemoteLink link; private Thread thread;
 
@@ -16,8 +16,12 @@ public final class RemoteService extends Service {
   private static long until(Context c) { try { long u = Long.parseLong(Store.read(c, Store.REMOTE)); return u - System.currentTimeMillis() > TIME ? 0 : u; } catch (NumberFormatException e) { return 0; } }
   static boolean on(Context c) { return until(c) > System.currentTimeMillis(); }
   /** While it is on this does nothing, so a tap sent from outside can't add time. */
-  static void start(Context c) { if (on(c)) return; synchronized (done) { done.clear(); } state = "Starting..."; Store.write(c, Store.REMOTE, String.valueOf(System.currentTimeMillis() + TIME)); resume(c); }
-  static void resume(Context c) { if (on(c) && running == null) c.startForegroundService(new Intent(c, RemoteService.class)); }
+  static void start(Context c) { if (on(c)) return; synchronized (done) { done.clear(); } state = "Starting..."; Store.write(c, Store.REMOTE, String.valueOf(System.currentTimeMillis() + TIME)); asked = 0; resume(c); }
+  /** Also called every second by the home screen: right after a restart the unit's clock can be wrong, so it may not count as on yet. */
+  static void resume(Context c) {
+    long t = SystemClock.elapsedRealtime(); if (!on(c) || running != null || asked != 0 && t - asked < 5000) return;
+    asked = t; c.startForegroundService(new Intent(c, RemoteService.class));
+  }
   static void stop(Context c) { Store.delete(c, Store.REMOTE); RemoteService s = running; if (s != null) s.finish(); }
   static String untilText(Context c) { return new java.text.SimpleDateFormat("HH:mm", Locale.US).format(new Date(until(c))); }
   static String text() { StringBuilder s = new StringBuilder(state); synchronized (done) { if (!done.isEmpty()) s.append("\n\nDone so far, newest first:"); for (String x : done) s.append("\n  ").append(x); } return s.toString(); }
@@ -64,7 +68,7 @@ public final class RemoteService extends Service {
     for (String line : lines) {
       // A line that starts with - may fail without ending the batch.
       boolean mayFail = line.startsWith("-"); String x = mayFail ? line.substring(1) : line;
-      if (!live()) break; if (x.trim().isEmpty()) continue; synchronized (done) { done.addFirst(HomeLog.when(System.currentTimeMillis()).replaceFirst("^\\S+ \\S+ \\S+ ", "") + "  " + (x.length() > 70 ? x.substring(0, 70) + "..." : x)); while (done.size() > 12) done.removeLast(); }
+      if (!live()) break; if (x.trim().isEmpty()) continue; synchronized (done) { done.addFirst(HomeLog.when(System.currentTimeMillis()).replaceFirst("^\\S+ \\S+ \\S+ ", "") + "  " + (x.length() > 70 ? Bt.clean(x.substring(0, 70)) + "..." : Bt.clean(x))); while (done.size() > 12) done.removeLast(); }
       if (lines.length > 1) all.append("== ").append(x).append('\n');
       try { all.append(r.run(x.trim(), a)).append('\n'); } catch (Bt.Stop e) { all.append(r.takeLog()).append("Stopped: ").append(e.getMessage()).append('\n'); if (mayFail) continue; ok = false; break; }
       catch (InterruptedException e) { all.append("Interrupted.\n"); ok = false; break; } catch (Exception e) { all.append(r.takeLog()).append("Failed: ").append(e.getClass().getSimpleName()).append(' ').append(e.getMessage()).append('\n'); if (mayFail) continue; ok = false; break; }

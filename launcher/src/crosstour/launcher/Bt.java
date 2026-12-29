@@ -24,7 +24,7 @@ final class Bt {
   interface Say { void line(String s); }
 
   private static final String API = "com.goodocom.gocsdk.IGocsdk";
-  private static final Pattern ALLOWED = Pattern.compile("get\\w*|inquiry\\w*|startDiscovery|stopDiscovery|setPairMode|cancelPairMode|setPinCode|pairedDevice|connect\\w*|disconnect\\w*");
+  private static final Pattern ALLOWED = Pattern.compile("get\\w*|inquiry\\w*|startDiscovery|stopDiscovery|setPairMode|cancelPairMode|setPinCode|startPair|connect\\w*|disconnect\\w*");
   private static final Pattern REFUSED = Pattern.compile("(?i).*(phone|call|dial|book|contact|sms|message|delete|reset|auto|hid|pan|opp|address).*");
   private static final Pattern FIRST = Pattern.compile("AT(I|Z|WS|RV|DP|DPN)"), LATER = Pattern.compile("AT(I|Z|WS|@1|RV|DP|DPN|E[01]|L[01]|H[01]|S[01]|AT[012]|ST[0-9A-F]{2}|TP[0-9A-C])"), CAR = Pattern.compile("01[0-9A-F]{2}");
   private static final Pattern ADDRESS = Pattern.compile("(?i)([0-9a-f]{2}[:-]?){5}[0-9a-f]{2}");
@@ -100,7 +100,7 @@ final class Bt {
     open(); if (!may(name)) throw new Stop(name + " can't be used from here");
     Method m = method(name); if (m == null) throw new Stop("the maker's command list has no " + name);
     Class<?>[] t = m.getParameterTypes(); if (t.length != args.size()) throw new Stop("it wants " + show(m)); Object[] a = new Object[t.length];
-    try { for (int i = 0; i < t.length; i++) { String v = args.get(i); if (v.matches("#\\d+")) v = device(v).address;
+    try { for (int i = 0; i < t.length; i++) { String v = args.get(i); if (v.matches("#\\d+") || ADDRESS.matcher(v).matches()) v = device(v).address;
       a[i] = t[i] == String.class ? v : t[i] == char.class ? (Object) v.charAt(0) : t[i] == boolean.class ? (Object) Boolean.parseBoolean(v) : t[i] == byte.class ? (Object) Byte.parseByte(v) : (Object) Integer.parseInt(v); } }
     catch (RuntimeException e) { throw new Stop("it wants " + show(m)); }
     if (name.matches("(?i).*connect.*")) clean = false; call(name, a);
@@ -150,7 +150,13 @@ final class Bt {
     }
   }
   List<Device> devices() { synchronized (devices) { return new ArrayList<>(devices); } }
-  Device device(String text) throws Stop { for (Device d : devices()) if (("#" + d.number).equals(text)) return d; throw new Stop("there is no device " + text); }
+  /** "#2", or the address of a device that a search doesn't show. */
+  Device device(String text) throws Stop {
+    if (ADDRESS.matcher(text).matches()) {
+      String a = text.replaceAll("[:-]", "").toUpperCase(Locale.ROOT);
+      synchronized (devices) { for (Device x : devices) if (x.address.replaceAll("[:-]", "").equalsIgnoreCase(a)) return x; Device d = new Device(devices.size() + 1, a); d.name = "(address given by hand)"; devices.add(d); return d; }
+    }
+    for (Device d : devices()) if (("#" + d.number).equals(text)) return d; throw new Stop("there is no device " + text); }
   String others() { synchronized (others) { return others.isEmpty() ? "" : "Other messages, content not kept: " + others; } }
   static String clean(String s) {
     s = ADDRESS.matcher(s).replaceAll("(address)").replaceAll("\\+?\\d{7,}", "(number)").replace("\r", "\\r").replace("\n", "\\n"); StringBuilder b = new StringBuilder();

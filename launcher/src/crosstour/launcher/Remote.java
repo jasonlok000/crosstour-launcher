@@ -15,7 +15,7 @@ import java.util.concurrent.*;
 final class Remote {
   private static final String HELP = "status | report | screen [percent] | tap X Y | back | home | page home/tests/flip/apps | apps | open PACKAGE | settings android.settings.NAME | info PACKAGE"
       + "\ncheck | gps | maptest | result map/obd/bluetooth/gps/panel/flip | obd | update | wait SECONDS | flip system/over/own/keep/normal"
-      + "\nbt list | bt open | bt close | bt devices | bt others | bt call NAME ARGS | scan SECONDS | find SECONDS | connect #N | hello | send WORD [SECONDS] | live 01XX TIMES | stop";
+      + "\nbt list | bt open | bt close | bt devices | bt others | bt call NAME ARGS | scan SECONDS | find SECONDS | connect #N or ADDRESS | hello | send WORD [SECONDS] | live 01XX TIMES | stop";
   private final Context c; private final Handler ui = new Handler(Looper.getMainLooper()); private final StringBuffer log = new StringBuffer(); private Bt bt;
   Remote(Context c) { this.c = c; }
   void close() { if (bt != null) bt.close(); bt = null; }
