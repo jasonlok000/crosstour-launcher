@@ -174,11 +174,11 @@ public final class Home extends Activity implements MapView.Listener {
   private void testsPage() {
     LinearLayout all = Ui.column(this), body = new LinearLayout(this), left = Ui.column(this), right = Ui.column(this); int p = Ui.px(this, 20), g = Ui.px(this, 6);
     all.addView(header("Tests, version " + Net.version(this)));
-    String[] names = {"Run map test", "Home screen log", "Bluetooth check", "GPS check", "Choose home screen", "Side panel", "Send report", "Check for update", "Last map result", "Android settings"};
-    Runnable[] jobs = {this::mapTest, this::logPage, this::bluetooth, this::gpsCheck, this::chooseHome, this::panelPage, this::sendReport, this::update,
+    String[] names = {"Run map test", "Home screen log", "Bluetooth check", "OBD test", "GPS check", "Flip screen", "Choose home screen", "Side panel", "Send report", "Check for update", "Last map result", "Android settings"};
+    Runnable[] jobs = {this::mapTest, this::logPage, this::bluetooth, this::obd, this::gpsCheck, this::flipPage, this::chooseHome, this::panelPage, this::sendReport, this::update,
         () -> { String m = Store.read(this, Store.MAP); int k = m.indexOf("\n\n"); page("Last map result", m.isEmpty() ? "The map test hasn't been run yet." : k < 0 ? m : m.substring(k + 2)); }, () -> openOr(Launch.settings())};
     for (int i = 0; i < names.length; i += 2) {
-      LinearLayout r = new LinearLayout(this); for (int k = i; k < i + 2; k++) { Runnable j = jobs[k]; r.addView(Ui.button(this, names[k], k == 6 || k == 7, v -> { if (busy) busyNote(); else j.run(); }), Ui.share(this)); }
+      LinearLayout r = new LinearLayout(this); for (int k = i; k < i + 2; k++) { Runnable j = jobs[k]; r.addView(Ui.button(this, names[k], k == 8 || k == 9, v -> { if (busy) busyNote(); else j.run(); }), Ui.share(this)); }
       left.addView(r, new LinearLayout.LayoutParams(-1, 0, 1));
     }
     outTitle = Ui.text(this, "", 30, Ui.WHITE); outText = Ui.text(this, "", 24, Ui.WHITE); outText.setLineSpacing(Ui.px(this, 4), 1); outText.setPadding(0, g, 0, p); outScroll = new ScrollView(this); outScroll.addView(outText);
@@ -207,6 +207,15 @@ public final class Home extends Activity implements MapView.Listener {
   private void bluetooth() {
     page("Bluetooth check", "Looking at the maker's Bluetooth service. Nothing is sent to it..."); Context c = getApplicationContext();
     work(() -> { String r = BtCheck.run(c); Store.write(c, Store.BLUETOOTH, r); return () -> page("Bluetooth check", r); });
+  }
+  private void obd() {
+    message("Read engine speed from the car", "Do this parked, with the engine on and the OBD adapter plugged in. Nothing else may be connected to the adapter, such as a phone app.\n\nThis connects to Android-Vlink through the unit's own Bluetooth. It asks the adapter for its name, then asks the car for one thing: engine speed. It changes nothing in the car.\n\nIt can take two minutes. A phone connected to this unit may drop for a moment.",
+        choice("I'm parked, start", this::obdRun));
+  }
+  private void obdRun() {
+    page("OBD test", "Starting..."); Context c = getApplicationContext();
+    work(() -> { String r = Obd.run(c, s -> ui.post(() -> { if (busy && page == TESTS && "OBD test".equals(shownTitle)) { out("OBD test", s); outScroll.post(() -> outScroll.fullScroll(View.FOCUS_DOWN)); } }));
+      Store.write(c, Store.OBD, "At " + HomeLog.when(System.currentTimeMillis()) + "\n" + r); return () -> { page("OBD test", r); outScroll.post(() -> outScroll.scrollTo(0, 0)); }; });
   }
   private void gpsCheck() {
     if (!gps.allowed()) { requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, ASK_LOCATION); return; }

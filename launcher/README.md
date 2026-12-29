@@ -32,4 +32,5 @@ flip is set again after a restart. Tap "Back to normal" before you uninstall, or
 
 Nothing until you tap a button. "Check for update" asks the addresses in `Addresses.java`, in order, and checks the file
 before Android asks whether to install it. "Send report" saves the results on the unit, then sends them as text to the
-second address. The report has no serial numbers, network or Bluetooth addresses, network names or coordinates.
+second address. "OBD test" asks a Vgate adapter for its name and the car for its engine speed, through the maker's Bluetooth
+service. It sends the car nothing else. The report has no serial numbers, network or Bluetooth addresses, network names or coordinates.
