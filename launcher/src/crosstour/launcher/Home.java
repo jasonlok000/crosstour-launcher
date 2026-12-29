@@ -59,7 +59,9 @@ public final class Home extends Activity implements MapView.Listener {
       s += "\n" + (bt.isEmpty() ? "Bluetooth: not checked yet" : bt) + "\n" + first(gps.text(), 1);
       String c = Safety.latest(this); if (!c.isEmpty()) s += "\nLast crash: " + c;
       set(results, s);
-      set(mapNote, mapTrouble.isEmpty() ? "Invented streets, pretend drive" : mapTrouble);
+      set(mapNote, (RemoteService.on(this) ? "Remote testing is on until " + RemoteService.untilText(this) + ".  " : "") + (mapTrouble.isEmpty() ? "Invented streets, pretend drive" : mapTrouble));
+    } else if (page == OTHER && remoteText != null && remoteText.isAttachedToWindow()) {
+      if (RemoteService.on(this)) set(remoteText, RemoteService.text() + REMOTE_LIMITS); else { remoteText = null; remotePage(); }
     } else if (page == TESTS && liveGps) out("GPS check", gps.text() + "\n\nIt needs a clear view of the sky. This page updates by itself.");
   }
   private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
@@ -174,8 +176,8 @@ public final class Home extends Activity implements MapView.Listener {
   private void testsPage() {
     LinearLayout all = Ui.column(this), body = new LinearLayout(this), left = Ui.column(this), right = Ui.column(this); int p = Ui.px(this, 20), g = Ui.px(this, 6);
     all.addView(header("Tests, version " + Net.version(this)));
-    String[] names = {"Run map test", "Home screen log", "Bluetooth check", "OBD test", "GPS check", "Flip screen", "Choose home screen", "Side panel", "Send report", "Check for update", "Last map result", "Android settings"};
-    Runnable[] jobs = {this::mapTest, this::logPage, this::bluetooth, this::obd, this::gpsCheck, this::flipPage, this::chooseHome, this::panelPage, this::sendReport, this::update,
+    String[] names = {"Run map test", "Home screen log", "Bluetooth check", "OBD test", "GPS check", "Remote testing", "Choose home screen", "Side panel", "Send report", "Check for update", "Last map result", "Android settings"};
+    Runnable[] jobs = {this::mapTest, this::logPage, this::bluetooth, this::obd, this::gpsCheck, this::remotePage, this::chooseHome, this::panelPage, this::sendReport, this::update,
         () -> { String m = Store.read(this, Store.MAP); int k = m.indexOf("\n\n"); page("Last map result", m.isEmpty() ? "The map test hasn't been run yet." : k < 0 ? m : m.substring(k + 2)); }, () -> openOr(Launch.settings())};
     for (int i = 0; i < names.length; i += 2) {
       LinearLayout r = new LinearLayout(this); for (int k = i; k < i + 2; k++) { Runnable j = jobs[k]; r.addView(Ui.button(this, names[k], k == 8 || k == 9, v -> { if (busy) busyNote(); else j.run(); }), Ui.share(this)); }
@@ -185,7 +187,7 @@ public final class Home extends Activity implements MapView.Listener {
     right.setBackgroundColor(Ui.CARD); right.setPadding(p, p, p, 0); right.addView(outTitle); right.addView(outScroll, new LinearLayout.LayoutParams(-1, 0, 1));
     body.addView(left, new LinearLayout.LayoutParams(Ui.px(this, 740), -1)); LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -1, 1); rp.setMargins(g, g, g * 2, g); body.addView(right, rp);
     all.addView(body, new LinearLayout.LayoutParams(-1, 0, 1)); show(all, TESTS);
-    if (shownText.isEmpty()) shownText = "Tap a test on the left. The result shows here and goes into the report.\n\nNothing is sent anywhere until you tap Send report or Check for update.";
+    if (shownText.isEmpty()) shownText = "Tap a test on the left. The result shows here and goes into the report.\n\nNothing is sent anywhere until you tap Send report, Check for update or Remote testing.";
     out(shownTitle, shownText);
   }
   private void busyNote() { Ui.toast(this, "Still working on the last one. One moment."); }
@@ -237,6 +239,26 @@ public final class Home extends Activity implements MapView.Listener {
   private void panelPage() {
     boolean yes = PanelService.allowed(this);
     message("Side panel", (yes ? "Allowed. It shows on the right when you open Google Maps or ZLink from our home screen." : "Not allowed yet. Android must allow this app to display over other apps.") + "\nIt goes away when you come back here, or when you tap Hide on it.", choice(yes ? "Open the permission page" : "Allow it", this::overlayPage));
+  }
+
+  // ---- Remote testing
+
+  private static final String REMOTE_LIMITS = "\n\nIt can run this app's tests, connect to the OBD adapter and read live data from the car. It can't clear or change anything in the car, make calls, or see other apps.";
+  private TextView remoteText;
+  static Home shown() { Home h = current; return h != null && h.resumed ? h : null; }
+  /** Called from Remote. Returns false for an unknown page. */
+  boolean open(String what) {
+    if (what.equals("home")) homePage(); else if (what.equals("tests")) testsPage(); else if (what.equals("flip")) flipPage(); else if (what.equals("apps")) appsPage(); else if (what.equals("maptest")) mapTest(); else if (what.equals("update")) fetch(); else return false; return true;
+  }
+  String gpsText() { gps.start(); return gps.text(); }
+  private void remotePage() {
+    if (!RemoteService.on(this)) {
+      remoteText = null; message("Remote testing", "Lets the project's home PC run the tests in this app, so you don't have to. Use it parked, and stay with the car while the engine is on." + REMOTE_LIMITS + "\n\nThe messages go encrypted through ntfy.sh. It stops by itself after an hour.",
+          choice("I'm parked, start", () -> { RemoteService.start(getApplicationContext()); remotePage(); }), choice("Make a new code", () -> { RemoteService.newCode(getApplicationContext()); Ui.toast(this, "The old code no longer works. Start shows the new one."); }));
+      return;
+    }
+    message("Code:  " + RemoteService.code(this).replaceAll("(.{4})(?=.)", "$1  "), " ", choice("Stop", () -> { RemoteService.stop(getApplicationContext()); remotePage(); }));
+    remoteText = messageText; refresh();
   }
 
   // ---- Flip screen
@@ -329,9 +351,10 @@ public final class Home extends Activity implements MapView.Listener {
   }
   /** Back from a page: messages lead to the tests or the safe page, everything else to the map. */
   private void back() { if (Safety.isSafe(this)) safePage(""); else homePage(); }
+  private TextView messageText;
   private void message(String title, String text, Choice... choices) {
     LinearLayout all = Ui.column(this); all.addView(header(title)); int p = Ui.px(this, 28);
-    ScrollView s = new ScrollView(this); TextView t = Ui.text(this, text, 28, Ui.WHITE); t.setLineSpacing(Ui.px(this, 6), 1); t.setPadding(p, p, p * 4, p); s.addView(t); all.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
+    ScrollView s = new ScrollView(this); TextView t = Ui.text(this, text, 28, Ui.WHITE); t.setLineSpacing(Ui.px(this, 6), 1); t.setPadding(p, p, p * 4, p); messageText = t; s.addView(t); all.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
     LinearLayout r = new LinearLayout(this); for (int i = 0; i < choices.length; i++) { Runnable j = choices[i].job; r.addView(Ui.button(this, choices[i].name, i == 0, v -> { if (busy) busyNote(); else j.run(); }), Ui.share(this)); }
     r.setPadding(Ui.px(this, 6), 0, Ui.px(this, 6), Ui.px(this, 6)); all.addView(r, new LinearLayout.LayoutParams(-1, Ui.px(this, choices.length == 0 ? 0 : 130))); leave(all);
   }

@@ -28,6 +28,24 @@ settings". "Backup way" keeps one invisible dot on top of every app that asks fo
 over other apps". "Only this app" needs nothing. A flip goes back after 20 seconds unless you tap "Keep it", and a kept
 flip is set again after a restart. Tap "Back to normal" before you uninstall, or the rotation setting stays as it is.
 
+## Remote testing
+
+"Remote testing" lets a PC run the tests while you are parked. The unit shows a code. On the PC, with Node 22 or newer:
+
+    export CROSSTOUR_REMOTE_DIR=/a/private/folder      # keeps the code, so not inside git
+    node pc/remote.mjs link THE-CODE
+    node pc/remote.mjs wait
+    node pc/remote.mjs run help
+    node pc/remote.mjs run "scan 20" "bt devices" "screen 50"
+
+Only a person at the unit can switch it on, it stops after an hour, and there is no way to send code. Anyone who has the
+code can use it while it is on, so treat it like a password; "Make a new code" replaces it. Messages are encrypted with
+AES-256-GCM, with a key made from the code, and go through ntfy.sh, which sees only their size and time and the network
+addresses of both sides. ntfy.sh keeps them for up to 12 hours.
+
+`Bt.java` decides what can go to Bluetooth and the car, whoever asks: live data requests (OBD service 01) and a short list of
+adapter words. No trouble codes, no clearing, no writing, no calls, no contacts.
+
 ## What it sends
 
 Nothing until you tap a button. "Check for update" asks the addresses in `Addresses.java`, in order, and checks the file

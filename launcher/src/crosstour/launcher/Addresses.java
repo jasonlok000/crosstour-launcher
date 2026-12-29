@@ -7,5 +7,7 @@ final class Addresses {
       "http://10.0.0.52:8080/",
   };
   static final String REPORT = "http://10.0.0.52:8080/" + "report";
+  /** Only while remote testing is on, and only encrypted messages. */
+  static final String RELAY = "https:" + "//ntfy.sh/";
   private Addresses() { }
 }

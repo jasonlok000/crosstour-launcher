@@ -9,7 +9,7 @@ public final class App extends Application {
     Safety.install(this);
     HandlerThread t = new HandlerThread("notes", android.os.Process.THREAD_PRIORITY_BACKGROUND); t.start();
     io = new Handler(t.getLooper());
-    HomeLog.init(this); Flip.begin(this);
+    HomeLog.init(this); Flip.begin(this); RemoteService.resume(this);
     io.postDelayed(this::tick, 60_000);
   }
   private void tick() { HomeLog.beat(this); Flip.hold(this); io.postDelayed(this::tick, 60_000); }
