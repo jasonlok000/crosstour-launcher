@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ./build.sh   builds out/launcher.apk for the car, and out/launcher.json for the update check.
 # Test build, never for the car:  ./build.sh test <public address> <PC address> [versionCode]   builds out/test.apk
+#   TEST_CAR=<address> looks for the phone app there, in the test build only.
 #   TEST_CA=<file.pem> also trusts that certificate, in the test build only.
 set -euo pipefail
 # Needs a JDK, Python 3 and the Android SDK. See README.md for the three settings it reads.
@@ -23,6 +24,7 @@ if [ "${1:-}" = test ]; then
   NAME=test; EXTRA=(--debug-mode); NET=out/work/res/xml/network.xml
   sed -i "s#\"https://[^\"]*\"#\"${2:?public test address missing}\"#; s#http://10.0.0.52:8080/#${3:?PC test address missing}#" "$ADDR"
   sed -i "s#10.0.0.52#$(echo "$3" | sed 's#.*//##; s#[:/].*##')#" "$NET"
+  [ -n "${TEST_CAR:-}" ] && sed -i "s#CAR_TEST = null#CAR_TEST = \"$TEST_CAR\"#" "$ADDR"
   if [ -n "${TEST_CA:-}" ]; then mkdir -p out/work/res/raw; cp "$TEST_CA" out/work/res/raw/test_ca.pem
     sed -i 's#</network-security-config>#<debug-overrides><trust-anchors><certificates src="@raw/test_ca"/><certificates src="system"/></trust-anchors></debug-overrides></network-security-config>#' "$NET"; fi
   [ -n "${4:-}" ] && EXTRA+=(--version-code "$4" --version-name "$4" --replace-version)

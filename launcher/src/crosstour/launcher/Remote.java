@@ -13,8 +13,8 @@ import java.util.concurrent.*;
  * app's own screen. What can go to Bluetooth and to the car is decided in Bt, also for these commands.
  */
 final class Remote {
-  private static final String HELP = "status | report | screen [percent] | tap X Y | back | home | page home/tests/flip/apps | apps | open PACKAGE | settings android.settings.NAME | info PACKAGE"
-      + "\ncheck | gps | maptest | result map/obd/bluetooth/gps/panel/flip | obd | update | wait SECONDS | flip system/over/own/keep/normal"
+  private static final String HELP = "status | report | screen [percent] | tap X Y | back | home | page home/tests/car/flip/apps | apps | open PACKAGE | settings android.settings.NAME | info PACKAGE"
+      + "\ncheck | gps | maptest | result map/obd/bluetooth/gps/panel/flip | obd | car | car on/off | update | wait SECONDS | flip system/over/own/keep/normal"
       + "\nbt list | bt open | bt close | bt devices | bt others | bt call NAME ARGS | scan SECONDS | find SECONDS | connect #N or ADDRESS | hello | send WORD [SECONDS] | live 01XX TIMES | stop";
   private final Context c; private final Handler ui = new Handler(Looper.getMainLooper()); private final StringBuffer log = new StringBuffer(); private Bt bt;
   Remote(Context c) { this.c = c; }
@@ -49,6 +49,10 @@ final class Remote {
       case "maptest": onUi(() -> { front().open("maptest"); return null; }); return "Started. Read it later with: result map";
       case "result": { String k = word(a, 1), r = k.equals("map") ? Store.read(c, Store.MAP) : k.equals("obd") ? Store.read(c, Store.OBD) : k.equals("bluetooth") ? Store.read(c, Store.BLUETOOTH) : k.equals("gps") ? Store.read(c, Store.GPS) : k.equals("panel") ? Store.read(c, Store.PANEL) : k.equals("flip") ? Flip.text(c) : "No such result."; return r.isEmpty() ? "Not run yet." : r; }
       case "obd": { close(); String r = Obd.run(c, x -> { }); Store.write(c, Store.OBD, "At " + HomeLog.when(System.currentTimeMillis()) + "\n" + r); return r; }
+      case "car": {
+        if (a.size() > 1) { String w = word(a, 1); if (!w.matches("on|off")) return "Say on or off."; CarData.set(c, w.equals("on")); Thread.sleep(1500); }
+        String v = CarData.values(); return CarData.brief(c) + (v.isEmpty() ? "" : "\n" + v) + "\n" + CarData.help(c);
+      }
       case "update": onUi(() -> { front().open("update"); return null; }); return "Asked for the newest version. A person must confirm the install.";
       case "wait": Thread.sleep(num(a, 1, 5, 60) * 1000L); return "Waited.";
       case "flip": return flip(word(a, 1));

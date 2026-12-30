@@ -14,7 +14,7 @@ public final class Home extends Activity implements MapView.Listener {
   private static Home current;
   private final Handler ui = new Handler(Looper.getMainLooper());
   private int page = -1; private boolean resumed, busy, liveGps, startTest; private MapView map; private Gps gps;
-  private TextView results, speed, mapNote, outTitle, outText; private ScrollView outScroll;
+  private TextView results, speed, speedFrom, carLine, mapNote, outTitle, outText; private ScrollView outScroll;
   private String shownTitle = "Tests", shownText = ""; private String progress = "", mapTrouble = "";
   /** Run once when we come back from an Android settings page. */
   private Runnable onReturn;
@@ -36,10 +36,10 @@ public final class Home extends Activity implements MapView.Listener {
     if (page == SAFE) return;
     gps.start(); if (map != null) { mapTrouble = ""; map.setActive(true); }
     Runnable r = onReturn; onReturn = null; if (r != null) r.run();
-    refresh(); ui.removeCallbacks(tick); ui.post(tick);
+    refresh(); ui.removeCallbacks(tick); ui.post(tick); ui.removeCallbacks(carTick); ui.post(carTick);
   }
   @Override protected void onPause() {
-    super.onPause(); resumed = false; ui.removeCallbacks(tick); saveGps(); gps.stop(); if (map != null) map.setActive(false);
+    super.onPause(); resumed = false; ui.removeCallbacks(tick); ui.removeCallbacks(carTick); saveGps(); gps.stop(); if (map != null) map.setActive(false);
     Safety.front(this, false); PanelService.homeGone();
   }
   @Override protected void onDestroy() { super.onDestroy(); ui.removeCallbacksAndMessages(null); if (current == this) current = null; }
@@ -50,14 +50,24 @@ public final class Home extends Activity implements MapView.Listener {
     getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
   }
   private final Runnable tick = new Runnable() { @Override public void run() { refresh(); ui.postDelayed(this, 1000); } };
+  /** The car's numbers change more often than the rest of the page. */
+  private final Runnable carTick = new Runnable() { @Override public void run() { carNumbers(); ui.postDelayed(this, CarData.on(Home.this) ? 250 : 1000); } };
+  private void carNumbers() {
+    if (page == HOME) {
+      int k = CarData.kmh(), r = CarData.rpm(), w = CarData.warm(); float v = k >= 0 ? k : gps.speed();
+      set(speed, v < 0 ? "--" : String.valueOf(Math.round(v))); set(speedFrom, k >= 0 ? "km/h, car" : "km/h, GPS");
+      set(carLine, r < 0 ? "" : r + " RPM" + (w == -99 ? "" : "    " + w + " \u00B0C coolant")); carLine.setVisibility(r < 0 ? View.GONE : View.VISIBLE);
+    } else if (page == OTHER && carText != null && carText.isAttachedToWindow()) set(carText, carText());
+  }
   private void refresh() {
     RemoteService.resume(getApplicationContext());
     if (page == HOME) {
-      float v = gps.speed(); set(speed, v < 0 ? "--" : String.valueOf(Math.round(v)));
+      carNumbers();
       String s = "Home screen: " + (HomeLog.weAreHome(this) ? "this app" : HomeLog.homePackage(this) == null ? "not chosen yet" : "another app") + "\n";
       String m = first(Store.read(this, Store.MAP), 3), bt = first(Store.read(this, Store.BLUETOOTH), 1);
       s += progress.isEmpty() ? (m.isEmpty() ? "Map: not tested yet" : m) : progress;
       s += "\n" + (bt.isEmpty() ? "Bluetooth: not checked yet" : bt) + "\n" + first(gps.text(), 1);
+      if (CarData.on(this)) s = CarData.brief(this) + "\n" + s;
       String c = Safety.latest(this); if (!c.isEmpty()) s += "\nLast crash: " + c;
       set(results, s);
       set(mapNote, (RemoteService.on(this) ? "Remote testing is on until " + RemoteService.untilText(this) + ".  " : "") + (mapTrouble.isEmpty() ? "Invented streets, pretend drive" : mapTrouble));
@@ -84,9 +94,10 @@ public final class Home extends Activity implements MapView.Listener {
 
     LinearLayout big = new LinearLayout(this), a = Ui.column(this), b = Ui.column(this);
     a.addView(Ui.clock(this, 84)); a.addView(Ui.date(this, 26));
-    b.setGravity(Gravity.RIGHT); speed = Ui.text(this, "--", 84, Ui.WHITE); speed.setIncludeFontPadding(false); speed.setGravity(Gravity.RIGHT); b.addView(speed, new LinearLayout.LayoutParams(-1, -2)); TextView kmh = Ui.text(this, "km/h, GPS", 26, Ui.DIM); kmh.setIncludeFontPadding(false); b.addView(kmh);
+    b.setGravity(Gravity.RIGHT); speed = Ui.text(this, "--", 84, Ui.WHITE); speed.setIncludeFontPadding(false); speed.setGravity(Gravity.RIGHT); b.addView(speed, new LinearLayout.LayoutParams(-1, -2)); speedFrom = Ui.text(this, "km/h, GPS", 26, Ui.DIM); speedFrom.setIncludeFontPadding(false); b.addView(speedFrom);
     big.addView(a, new LinearLayout.LayoutParams(0, -2, 1)); big.addView(b, new LinearLayout.LayoutParams(-2, -2)); side.addView(big);
     View line = new View(this); line.setBackgroundColor(Ui.RED); LinearLayout.LayoutParams rule = new LinearLayout.LayoutParams(-1, Ui.px(this, 3)); rule.setMargins(0, Ui.px(this, 14), 0, Ui.px(this, 12)); side.addView(line, rule);
+    carLine = Ui.text(this, "", 34, Ui.WHITE); carLine.setSingleLine(); carLine.setPadding(0, 0, 0, Ui.px(this, 10)); carLine.setVisibility(View.GONE); side.addView(carLine);
     ScrollView sv = new ScrollView(this); results = Ui.text(this, "", 24, Ui.WHITE); results.setLineSpacing(Ui.px(this, 5), 1); sv.addView(results); side.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
     side.addView(Ui.button(this, "Run map test", false, v -> mapTest()), Ui.wide(this, 84, 0));
     side.setPadding(p, p, p, g); side.setBackgroundColor(Ui.CARD); LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.px(this, 520), -1); sp.setMargins(0, g, g, 0); top.addView(side, sp);
@@ -177,8 +188,8 @@ public final class Home extends Activity implements MapView.Listener {
   private void testsPage() {
     LinearLayout all = Ui.column(this), body = new LinearLayout(this), left = Ui.column(this), right = Ui.column(this); int p = Ui.px(this, 20), g = Ui.px(this, 6);
     all.addView(header("Tests, version " + Net.version(this)));
-    String[] names = {"Run map test", "Home screen log", "Bluetooth check", "OBD test", "GPS check", "Remote testing", "Choose home screen", "Side panel", "Send report", "Check for update", "Last map result", "Android settings"};
-    Runnable[] jobs = {this::mapTest, this::logPage, this::bluetooth, this::obd, this::gpsCheck, this::remotePage, this::chooseHome, this::panelPage, this::sendReport, this::update,
+    String[] names = {"Run map test", "Home screen log", "Bluetooth check", "Car data", "GPS check", "Remote testing", "Choose home screen", "Side panel", "Send report", "Check for update", "Last map result", "Android settings"};
+    Runnable[] jobs = {this::mapTest, this::logPage, this::bluetooth, this::carPage, this::gpsCheck, this::remotePage, this::chooseHome, this::panelPage, this::sendReport, this::update,
         () -> { String m = Store.read(this, Store.MAP); int k = m.indexOf("\n\n"); page("Last map result", m.isEmpty() ? "The map test hasn't been run yet." : k < 0 ? m : m.substring(k + 2)); }, () -> openOr(Launch.settings())};
     for (int i = 0; i < names.length; i += 2) {
       LinearLayout r = new LinearLayout(this); for (int k = i; k < i + 2; k++) { Runnable j = jobs[k]; r.addView(Ui.button(this, names[k], k == 8 || k == 9, v -> { if (busy) busyNote(); else j.run(); }), Ui.share(this)); }
@@ -188,7 +199,7 @@ public final class Home extends Activity implements MapView.Listener {
     right.setBackgroundColor(Ui.CARD); right.setPadding(p, p, p, 0); right.addView(outTitle); right.addView(outScroll, new LinearLayout.LayoutParams(-1, 0, 1));
     body.addView(left, new LinearLayout.LayoutParams(Ui.px(this, 740), -1)); LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -1, 1); rp.setMargins(g, g, g * 2, g); body.addView(right, rp);
     all.addView(body, new LinearLayout.LayoutParams(-1, 0, 1)); show(all, TESTS);
-    if (shownText.isEmpty()) shownText = "Tap a test on the left. The result shows here and goes into the report.\n\nNothing is sent anywhere until you tap Send report, Check for update or Remote testing.";
+    if (shownText.isEmpty()) shownText = "Tap a test on the left. The result shows here and goes into the report.\n\nNothing is sent anywhere until you tap Send report, Check for update or Remote testing, or switch on Car data.";
     out(shownTitle, shownText);
   }
   private void busyNote() { Ui.toast(this, "Still working on the last one. One moment."); }
@@ -211,15 +222,17 @@ public final class Home extends Activity implements MapView.Listener {
     page("Bluetooth check", "Looking at the maker's Bluetooth service. Nothing is sent to it..."); Context c = getApplicationContext();
     work(() -> { String r = BtCheck.run(c); Store.write(c, Store.BLUETOOTH, r); return () -> page("Bluetooth check", r); });
   }
-  private void obd() {
-    message("Read engine speed from the car", "Do this parked, with the engine on and the OBD adapter plugged in. Nothing else may be connected to the adapter, such as a phone app.\n\nThis connects to Android-Vlink through the unit's own Bluetooth. It asks the adapter for its name, then asks the car for one thing: engine speed. It changes nothing in the car.\n\nIt can take two minutes. A phone connected to this unit may drop for a moment.",
-        choice("I'm parked, start", this::obdRun));
+
+  // ---- Car data
+
+  private TextView carText;
+  private void carPage() {
+    Context c = getApplicationContext(); boolean on = CarData.on(c);
+    message(on ? "Car data is on.  This unit's number:  " + CarData.number(c) : "Car data is off", " ", choice(on ? "Switch off" : "Switch on", () -> { CarData.set(c, !on); carPage(); }));
+    carText = messageText; carNumbers();
   }
-  private void obdRun() {
-    page("OBD test", "Starting..."); Context c = getApplicationContext();
-    work(() -> { String r = Obd.run(c, s -> ui.post(() -> { if (busy && page == TESTS && "OBD test".equals(shownTitle)) { out("OBD test", s); outScroll.post(() -> outScroll.fullScroll(View.FOCUS_DOWN)); } }));
-      Store.write(c, Store.OBD, "At " + HomeLog.when(System.currentTimeMillis()) + "\n" + r); return () -> { page("OBD test", r); outScroll.post(() -> outScroll.scrollTo(0, 0)); }; });
-  }
+  private String carText() { String v = CarData.values(); return CarData.brief(this) + "\n" + (v.isEmpty() ? "" : "\n" + v + "\n") + "\n" + CarData.help(this); }
+
   private void gpsCheck() {
     if (!gps.allowed()) { requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, ASK_LOCATION); return; }
     if (!gps.present()) { page("GPS check", "This unit has no GPS source that apps can use."); Store.write(this, Store.GPS, gps.text()); return; }
@@ -249,7 +262,7 @@ public final class Home extends Activity implements MapView.Listener {
   static Home shown() { Home h = current; return h != null && h.resumed ? h : null; }
   /** Called from Remote. Returns false for an unknown page. */
   boolean open(String what) {
-    if (what.equals("home")) homePage(); else if (what.equals("tests")) testsPage(); else if (what.equals("flip")) flipPage(); else if (what.equals("apps")) appsPage(); else if (what.equals("maptest")) mapTest(); else if (what.equals("update")) fetch(); else return false; return true;
+    if (what.equals("home")) homePage(); else if (what.equals("car")) carPage(); else if (what.equals("tests")) testsPage(); else if (what.equals("flip")) flipPage(); else if (what.equals("apps")) appsPage(); else if (what.equals("maptest")) mapTest(); else if (what.equals("update")) fetch(); else return false; return true;
   }
   String gpsText() { gps.start(); return gps.text(); }
   private void remotePage() {
@@ -370,7 +383,7 @@ public final class Home extends Activity implements MapView.Listener {
     TextView b = Ui.text(this, status.isEmpty() ? "It crashed three times within a minute, so this simple page is showing instead.\n\nThe details are saved for the report. Last one: " + Safety.latest(this) : status, 28, Ui.WHITE); b.setPadding(p, p, p, p); all.addView(b, new LinearLayout.LayoutParams(-1, 0, 1));
     r.addView(Ui.button(this, "Stock launcher", true, v -> stock()), Ui.share(this)); r.addView(Ui.button(this, "Android settings", false, v -> openOr(Launch.settings())), Ui.share(this));
     r.addView(Ui.button(this, "Send report", false, v -> { if (busy) busyNote(); else sendReport(); }), Ui.share(this));
-    r.addView(Ui.button(this, "Try again", false, v -> { Safety.tryAgain(this); homePage(); gps.start(); ui.removeCallbacks(tick); ui.post(tick); }), Ui.share(this));
+    r.addView(Ui.button(this, "Try again", false, v -> { Safety.tryAgain(this); homePage(); gps.start(); ui.removeCallbacks(tick); ui.post(tick); ui.removeCallbacks(carTick); ui.post(carTick); }), Ui.share(this));
     all.addView(r, new LinearLayout.LayoutParams(-1, Ui.px(this, 170))); show(all, SAFE);
   }
 }

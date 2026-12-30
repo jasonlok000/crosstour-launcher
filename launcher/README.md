@@ -46,9 +46,19 @@ addresses of both sides. ntfy.sh keeps them for up to 12 hours.
 `Bt.java` decides what can go to Bluetooth and the car, whoever asks: live data requests (OBD service 01) and a short list of
 adapter words. No trouble codes, no clearing, no writing, no calls, no contacts.
 
+## Car data
+
+Shows live values that a separate phone app, Crosstour Link (not published here), reads from the car: engine speed, speed and coolant temperature on the
+home screen, battery voltage and fuel level on the "Car data" page. Put the unit on the phone's hotspot, start Crosstour
+Link on the phone, switch on "Car data", and tap Allow on the phone when both show the same number. That is needed once.
+
+The phone sends and the unit shows. The phone ignores everything after the unit's greeting, so nothing on the network can make it ask
+the car for anything. The connection isn't encrypted beyond the hotspot's own Wi-Fi encryption.
+
 ## What it sends
 
 Nothing until you tap a button. "Check for update" asks the addresses in `Addresses.java`, in order, and checks the file
 before Android asks whether to install it. "Send report" saves the results on the unit, then sends them as text to the
-second address. "OBD test" asks a Vgate adapter for its name and the car for its engine speed, through the maker's Bluetooth
-service. It sends the car nothing else. The report has no serial numbers, network or Bluetooth addresses, network names or coordinates.
+second address. "Car data" stays off until you switch it on. Then the unit connects only to the phone that gives it Wi-Fi, never to the
+internet, and sends one line: a random number it made itself, so the phone can recognise it. The unit's own OBD test now
+exists only as the remote command `obd`: it asks a Vgate adapter for its name and the car for its engine speed. The report has no serial numbers, network or Bluetooth addresses, network names or coordinates.

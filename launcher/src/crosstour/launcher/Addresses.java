@@ -9,5 +9,7 @@ final class Addresses {
   static final String REPORT = "http://10.0.0.52:8080/" + "report";
   /** Only while remote testing is on, and only encrypted messages. */
   static final String RELAY = "https:" + "//ntfy.sh/";
+  /** Only test builds have a value here. The real one looks for the phone that gives this unit its Wi-Fi. */
+  static final String CAR_TEST = null;
   private Addresses() { }
 }

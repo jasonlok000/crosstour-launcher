@@ -3,7 +3,7 @@ import android.content.Context;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.regex.*;
-/** The OBD test button: find the adapter, connect, and read the engine speed. Run off the main thread. */
+/** The unit's own Bluetooth, only used by the remote command obd: find the adapter, connect, and read the engine speed. Run off the main thread. */
 final class Obd {
   private static final int LIMIT_S = 150;
   private Obd() { }

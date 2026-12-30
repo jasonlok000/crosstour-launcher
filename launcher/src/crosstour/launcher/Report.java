@@ -25,6 +25,7 @@ final class Report {
     part(s, "FLIP SCREEN", Flip.text(c));
     part(s, "BLUETOOTH", or(Store.read(c, Store.BLUETOOTH)));
     part(s, "OBD", or(Store.read(c, Store.OBD)));
+    part(s, "CAR DATA", CarData.brief(c));
     part(s, "GPS", or(Store.read(c, Store.GPS)));
     part(s, "CRASHES", Safety.report(c));
     return s.length() > MAX ? s.substring(0, MAX) + "\n(shortened)" : s.toString();
